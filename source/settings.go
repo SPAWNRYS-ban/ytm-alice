@@ -103,7 +103,7 @@ func validateSettings(value Settings) error {
 			if !strings.HasSuffix(phrase, " {query}") || strings.Count(phrase, "{query}") != 1 {
 				return errors.New("команда поиска должна заканчиваться на {query}")
 			}
-		case "pause", "resume", "stop", "next", "previous", "what", "recommendations", "shuffle-on", "shuffle-off":
+		case "pause", "resume", "stop", "next", "previous", "what", "recommendations", "shuffle-on", "shuffle-off", "repeat", "repeat-on", "repeat-off", "like", "dislike", "unlike", "undislike", "unrate":
 			if strings.ContainsAny(phrase, "{}") {
 				return errors.New("{query} используется только для поиска")
 			}
