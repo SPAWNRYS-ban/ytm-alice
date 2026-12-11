@@ -59,11 +59,16 @@ https://github.com/rust-lang/compiler-builtins and https://musl.libc.org/.
 - [yt-dlp/ejs](https://github.com/yt-dlp/ejs), version 0.8.0, tag commit
   `4fb477f4af56880cfd324c48bd4294a2d2294e50`, Unlicense.
   Bundled JavaScript is in `source/resolver/solver.js`; its header includes the
-  ISC license of meriyah 6.1.4 and MIT license of astring 1.9.0.
+  ISC license of meriyah 6.1.4 and MIT license of astring 1.9.0. The helper only
+  runs the bundle on already preprocessed players, which works the same in 0.8.0
+  and 0.9.0.
 - [tdewolff/parse](https://github.com/tdewolff/parse), version 2.8.11, MIT.
-  Its native Go parser preprocesses the player using the yt-dlp/ejs transform
-  selection rules before the isolated JavaScript execution. The license is
-  retained in `licenses/github.com_tdewolff_parse_v2_LICENSE.md`.
+  Its native Go parser preprocesses the player before the isolated JavaScript
+  execution, mirroring the transform selection of yt-dlp/ejs 0.9.0 (tag commit
+  `5af8de3bb853104ef77f0718d3f08cd75e7735f6`, Unlicense): `source/player_program.go`
+  follows `src/yt/solver/solvers.ts`, `source/player_nsig.go` follows
+  `src/yt/solver/nsig.ts` and `source/player_ast.go` follows its AST walk. The
+  license is retained in `licenses/github.com_tdewolff_parse_v2_LICENSE.md`.
 - [QuickJS-ng](https://github.com/quickjs-ng/quickjs), version 0.18.0, MIT and
   the component notices retained in the upstream amalgamation. The archive is
   verified against SHA-256 in `source/native/fetch-quickjs.py` before building.
