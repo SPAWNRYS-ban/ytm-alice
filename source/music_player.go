@@ -77,7 +77,10 @@ func resolverError(err error) error {
 	return errors.New("YouTube: не удалось получить аудиопоток")
 }
 
-var playerTimestampPattern = regexp.MustCompile(`(?:signatureTimestamp|sts)\s*:\s*(\d{5})`)
+// Newer player variants use an eight-digit timestamp (e.g. 20795001); the
+// timestamp sent to YouTube must match the player program that decodes the
+// response, so the whole number is kept instead of its first five digits.
+var playerTimestampPattern = regexp.MustCompile(`(?:signatureTimestamp|sts)\s*:\s*(\d{5,})`)
 
 // playerTimestamp reads the signature timestamp of a player program; 0 when
 // it is missing.
