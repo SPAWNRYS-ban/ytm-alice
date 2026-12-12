@@ -60,6 +60,8 @@ type State struct {
 	NativeMedia bool        `json:"native_media"`
 	Radio       bool        `json:"radio"`
 	Shuffle     bool        `json:"shuffle"`
+	Repeat      bool        `json:"repeat"`
+	Rating      string      `json:"rating,omitempty"`
 	Auth        *AuthStatus `json:"auth,omitempty"`
 }
 type request struct {
@@ -135,6 +137,11 @@ type Server struct {
 	webAddr          string
 	queueOrder       []Track
 	queueCast        bool
+	ratings          map[string]string
+	ratingChecked    map[string]bool
+	ratingFetching   map[string]bool
+	ratingRetry      map[string]time.Time
+	ratingEpoch      uint64
 	radioLoad        *radioLoad
 	aliceIdle        atomic.Bool
 }
@@ -153,6 +160,10 @@ func (s *Server) snapshot() State {
 	}
 	v.LoggedIn = s.catalog != nil && s.catalog.credentials() != nil
 	v.NativeMedia = s.mediaConnected.Load()
+	v.Rating = ""
+	if len(v.Queue) > 0 && v.Index >= 0 && v.Index < len(v.Queue) {
+		v.Rating = s.ratings[v.Queue[v.Index].ID]
+	}
 	if s.catalog != nil {
 		status := s.catalog.authStatus()
 		v.Auth = &status
@@ -200,6 +211,43 @@ func (s *Server) command(ctx context.Context, r request) response {
 		}
 		return s.command(ctx, request{Action: "play", Query: "https://music.youtube.com/playlist?list=" + r.Query})
 	case "status", "queue":
+		v := s.snapshot()
+		return response{State: &v}
+	case "like", "dislike", "unlike", "undislike", "unrate":
+		s.mu.Lock()
+		if len(s.state.Queue) == 0 || s.state.Index < 0 || s.state.Index >= len(s.state.Queue) {
+			s.mu.Unlock()
+			return response{Error: "сейчас ничего не играет"}
+		}
+		id := s.state.Queue[s.state.Index].ID
+		s.mu.Unlock()
+		if err := s.catalog.rate(ctx, id, r.Action); err != nil {
+			return s.catalogError(err)
+		}
+		s.mu.Lock()
+		s.setRatingLocked(id, ratingValue(r.Action))
+		s.mu.Unlock()
+		log.Printf("rating %s track=%s", r.Action, id)
+		v := s.snapshot()
+		return response{State: &v}
+	case "repeat", "repeat-on", "repeat-off":
+		s.mu.Lock()
+		if len(s.state.Queue) == 0 || s.state.Index < 0 || s.state.Index >= len(s.state.Queue) {
+			s.mu.Unlock()
+			return response{Error: "сейчас ничего не играет"}
+		}
+		switch r.Action {
+		case "repeat-off":
+			s.state.Repeat = false
+		case "repeat-on":
+			s.state.Repeat = true
+		default:
+			s.state.Repeat = !s.state.Repeat
+		}
+		enabled := s.state.Repeat
+		s.saveLocked()
+		s.mu.Unlock()
+		log.Printf("repeat %v", enabled)
 		v := s.snapshot()
 		return response{State: &v}
 	case "search", "liked":
@@ -411,6 +459,38 @@ func (s *Server) command(ctx context.Context, r request) response {
 				}()
 			}
 			return response{State: &v}
+		}
+		if msg := ratingAnnouncement(a); msg != "" {
+			res := s.command(ctx, request{Action: a})
+			if res.Error != "" {
+				return res
+			}
+			go func() {
+				s.speechMu.Lock()
+				defer s.speechMu.Unlock()
+				if err := speak(msg); err != nil {
+					log.Print("rating announcement not confirmed")
+				}
+			}()
+			return res
+		}
+		if a == "repeat" || a == "repeat-on" || a == "repeat-off" {
+			res := s.command(ctx, request{Action: a})
+			if res.Error != "" {
+				return res
+			}
+			msg := "Повтор выключен"
+			if res.State != nil && res.State.Repeat {
+				msg = "Повтор включён"
+			}
+			go func() {
+				s.speechMu.Lock()
+				defer s.speechMu.Unlock()
+				if err := speak(msg); err != nil {
+					log.Print("repeat announcement not confirmed")
+				}
+			}()
+			return res
 		}
 		cancelDialog()
 		time.Sleep(120 * time.Millisecond)
@@ -729,6 +809,43 @@ func voiceAction(text string) (string, string, bool) {
 	if q == "поставь мои лайки" || q == "включи мои лайки" || q == "включи понравившиеся" {
 		return "play", "мои лайки", true
 	}
+	// Ratings of the current track. «Поставь лайк» must be checked before the
+	// generic «поставь …» music shorthand below.
+	ratings := []struct {
+		action  string
+		phrases []string
+	}{
+		{"like", []string{"лайк", "поставь лайк", "поставь лайк на трек", "поставь лайк на этот трек", "поставь лайк этому треку", "поставь сердечко", "залайкай", "мне нравится этот трек", "мне нравится эта песня"}},
+		{"dislike", []string{"дизлайк", "поставь дизлайк", "поставь дизлайк на трек", "поставь дизлайк на этот трек", "поставь дизлайк этому треку", "мне не нравится этот трек", "мне не нравится эта песня"}},
+		{"unlike", []string{"убери лайк", "убери лайк с трека", "убери лайк с этого трека", "сними лайк", "сними лайк с трека"}},
+		{"undislike", []string{"убери дизлайк", "убери дизлайк с трека", "убери дизлайк с этого трека", "сними дизлайк", "сними дизлайк с трека", "сними дизлайк с этого трека"}},
+		{"unrate", []string{"убери оценку", "убери оценку трека", "сбрось оценку", "убери реакцию"}},
+	}
+	for _, rating := range ratings {
+		for _, phrase := range rating.phrases {
+			if q == phrase {
+				return rating.action, "", true
+			}
+		}
+	}
+	// Repeat of the current track: a bare «повтор» toggles it, while explicit
+	// «включи» and «выключи» only set the requested state. These must run
+	// before the generic play shorthand.
+	for _, phrase := range []string{"повтор", "репит", "повтори", "повтори трек", "повтори эту песню"} {
+		if q == phrase {
+			return "repeat", "", true
+		}
+	}
+	for _, phrase := range []string{"включи повтор", "включи репит", "включи повтор трека", "включи репит трека", "включи повтор песни", "поставь на повтор", "поставь трек на повтор", "зацикли трек", "зацикли эту песню"} {
+		if q == phrase {
+			return "repeat-on", "", true
+		}
+	}
+	for _, phrase := range []string{"выключи повтор", "выключи репит", "отключи повтор", "отключи репит", "убери повтор", "убери репит", "сними повтор", "не повторяй", "не повторяй трек"} {
+		if q == phrase {
+			return "repeat-off", "", true
+		}
+	}
 	controls := map[string]string{"дальше": "next", "следующий трек": "next", "следующая песня": "next", "назад": "previous", "предыдущий трек": "previous", "предыдущая песня": "previous", "пауза": "pause", "поставь на паузу": "pause", "продолжи": "resume", "продолжи музыку": "resume", "стоп": "stop", "выключи музыку": "stop", "выключи ютуб": "stop", "что сейчас играет": "what", "что играет": "what"}
 	if a, ok := controls[q]; ok {
 		return a, "", true
@@ -882,6 +999,14 @@ func (s *Server) voiceLoop(ctx context.Context) {
 					// the same request on YouTube Music instead.
 					if m, found := parseNativeMusic(ev.Response); found && fresh {
 						take(c, ev.RequestID, takeoverRequest(m, ev.Text), "from native "+m.Kind)
+					} else if fresh && len(ev.Response) > 0 {
+						// Without a Yandex Plus subscription the cloud offers no
+						// music at all, or only asks to clarify, so waiting for a
+						// music directive would leave the room silent. Replay the
+						// spoken request on YouTube Music ourselves.
+						if req, isMusic := musicFallbackRequest(ev.Text); isMusic {
+							take(c, ev.RequestID, req, "without a cloud music answer")
+						}
 					}
 					continue
 				}
@@ -1018,6 +1143,7 @@ func serve() error {
 	go s.voiceLoop(ctx)
 	go s.mediaLoop(ctx)
 	go s.castLoop(ctx)
+	go s.ratingLoop(ctx)
 	indicatorDone := make(chan struct{})
 	go func() {
 		defer close(indicatorDone)
@@ -1128,6 +1254,9 @@ func help() {
   pause | resume | toggle | stop  управление воспроизведением
   seek СЕКУНДЫ              перейти к позиции (ближайший аудиофрагмент)
   next | previous            следующий / предыдущий трек
+  like | dislike             лайк / дизлайк текущему треку
+  unlike | undislike         убрать лайк / дизлайк
+  repeat | repeat-off        повтор текущего трека: вкл/выкл (repeat-on — вкл)
   announce-on | announce-off  фраза Алисы перед музыкой
   recommendations            персональные рекомендации (нужен вход)
   shuffle-on | shuffle-off   перемешивание очереди

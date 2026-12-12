@@ -56,6 +56,8 @@ Python и десктопный клиент на самой Станции не 
 | `ytm-alice next` / `previous` / `stop` | Следующий / предыдущий / остановить |
 | `ytm-alice recommendations` | Персональные рекомендации после входа |
 | `ytm-alice shuffle-on` / `shuffle-off` | Перемешать очередь / вернуть порядок |
+| `ytm-alice like` / `dislike` / `unlike` / `undislike` | Оценить текущий трек в аккаунте |
+| `ytm-alice repeat` / `repeat-on` / `repeat-off` | Переключить / включить / выключить повтор |
 | `ytm-alice config get` | Посмотреть настройки |
 | `ytm-alice config set web_addr :24721` | Сохранить адрес панели; затем `daemon restart` |
 | `ytm-alice status` / `ytm-alice --json status` | Состояние в текстовом / JSON-формате |

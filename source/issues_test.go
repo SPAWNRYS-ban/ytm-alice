@@ -351,7 +351,10 @@ func TestPlayerTimestamp(t *testing.T) {
 	for player, want := range map[string]int{
 		`var a={signatureTimestamp:20761,b:1}`: 20761,
 		`c={sts:20760,d:2}`:                    20760,
-		`no timestamp here`:                    0,
+		// The embed and desktop players now publish an eight-digit timestamp.
+		`var a={signatureTimestamp:20795001,b:1}`: 20795001,
+		`c={sts:20795001,d:2}`:                    20795001,
+		`no timestamp here`:                       0,
 	} {
 		if got := playerTimestamp(player); got != want {
 			t.Errorf("%q: got %d, want %d", player, got, want)
