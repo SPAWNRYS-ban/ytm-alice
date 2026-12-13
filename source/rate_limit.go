@@ -53,20 +53,11 @@ func (c *Catalog) trackVideo(ctx context.Context, id string) (*yt.Video, error) 
 	if err := c.playbackLimit(); err != nil {
 		return nil, err
 	}
-	var v *yt.Video
-	var musicErr error
-	// The Music player endpoint needs browser cookies; a TV token is not accepted there.
-	if auth := c.credentials(); auth != nil && auth.Cookie != "" {
-		v, musicErr = c.musicVideo(ctx, id)
-		if musicErr == nil {
-			return v, nil
-		}
-		var limited rateLimited
-		if errors.As(musicErr, &limited) {
-			return nil, musicErr
-		}
-	}
-	err := c.withYT(func(client *yt.Client) (err error) { v, err = c.videoInfo(ctx, client, id); return err })
+	// The public VISIONOS client returns full-file URLs. The Music endpoint
+	// (WEB_REMIX) needs browser cookies and answers with preview URLs that the
+	// CDN serves only up to the first megabyte, so it is used only for tracks
+	// the public client refuses (login or age checks).
+	v, err := c.publicVideo(ctx, id)
 	if err == nil {
 		return v, nil
 	}
@@ -77,10 +68,17 @@ func (c *Catalog) trackVideo(ctx context.Context, id string) (*yt.Video, error) 
 	if ctx.Err() != nil {
 		return nil, resolverError(ctx.Err())
 	}
-	if musicErr != nil {
-		return nil, musicErr
-	}
+	// The Music player endpoint needs browser cookies; a TV token is not accepted there.
 	return c.musicVideo(ctx, id)
+}
+
+func (c *Catalog) publicVideo(ctx context.Context, id string) (*yt.Video, error) {
+	var v *yt.Video
+	err := c.withYT(func(client *yt.Client) (err error) { v, err = c.videoInfo(ctx, client, id); return err })
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
 }
 
 // RoundTrip cannot log wrapped network errors: they may include signed URLs.

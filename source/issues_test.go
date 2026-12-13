@@ -163,7 +163,7 @@ func TestPlaylistDoesNotFollowEndlessSuggestions(t *testing.T) {
 	}
 }
 
-func TestExplicitTrackUsesMusicSessionOnly(t *testing.T) {
+func TestExplicitTrackFallsBackToMusicSession(t *testing.T) {
 	c := newCatalog()
 	c.auth = &Credentials{Cookie: "SAPISID=fixture-only", AuthUser: "0"}
 	c.playerSTS = 20761
@@ -191,8 +191,41 @@ func TestExplicitTrackUsesMusicSessionOnly(t *testing.T) {
 		return jsonReply(map[string]any{"playabilityStatus": map[string]any{"status": "OK"}, "streamingData": map[string]any{"adaptiveFormats": []any{map[string]any{"itag": 140, "url": "https://test.googlevideo.com/audio", "mimeType": "audio/mp4", "audioChannels": 2, "contentLength": "1024"}}}}), nil
 	})}
 	stream, err := c.resolve(context.Background(), "abcdefghijk")
-	if err != nil || stream.length != 1024 || musicCalls != 1 || publicCalls != 0 {
-		t.Fatalf("fallback failed: %v, %+v, calls=%d", err, stream, musicCalls)
+	if err != nil || stream.length != 1024 || musicCalls != 1 || publicCalls == 0 {
+		t.Fatalf("fallback failed: %v, %+v, music=%d public=%d", err, stream, musicCalls, publicCalls)
+	}
+}
+
+// The Music player endpoint answers with preview URLs that stop at the first
+// megabyte; the public client must be tried first even when cookies exist.
+func TestPublicFullFileStreamPreferredOverMusicPreview(t *testing.T) {
+	c := newCatalog()
+	c.auth = &Credentials{Cookie: "SAPISID=fixture-only", AuthUser: "0"}
+	musicCalls := 0
+	c.http = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host == "music.youtube.com" {
+			musicCalls++
+			return jsonReply(map[string]any{"playabilityStatus": map[string]any{"status": "OK"}}), nil
+		}
+		switch r.URL.Path {
+		case "", "/":
+			page := "<html>\nytcfg.set({\"INNERTUBE_CONTEXT\":{\"client\":{\"visitorData\":\"fixture\"}}})</html>"
+			return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(page))}, nil
+		case "/youtubei/v1/player":
+			return jsonReply(map[string]any{
+				"playabilityStatus": map[string]any{"status": "OK"},
+				"videoDetails":      map[string]any{"title": "Track", "author": "Artist", "lengthSeconds": "191"},
+				"streamingData": map[string]any{"adaptiveFormats": []any{map[string]any{
+					"itag": 140, "url": "https://test.googlevideo.com/audio", "mimeType": "audio/mp4", "audioChannels": 2, "contentLength": "1024",
+				}}},
+			}), nil
+		}
+		t.Fatalf("unexpected public request %s %s", r.Method, r.URL)
+		return nil, nil
+	})}
+	stream, err := c.resolve(context.Background(), "abcdefghijk")
+	if err != nil || stream.length != 1024 || musicCalls != 0 {
+		t.Fatalf("public stream not preferred: %v, %+v, music=%d", err, stream, musicCalls)
 	}
 }
 
