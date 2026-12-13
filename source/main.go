@@ -428,6 +428,9 @@ func (s *Server) command(ctx context.Context, r request) response {
 		s.mu.Unlock()
 	case "voice":
 		a, q, ok := s.voiceAction(r.Query)
+		if !ok && s.getSettings().YouTubeOnly {
+			log.Printf("voice takeover: youtube_only suppressing non-YouTube music, will use AliceResponse fallback")
+		}
 		if !ok {
 			return response{Error: "нет команды YouTube Music"}
 		}
@@ -994,6 +997,18 @@ func (s *Server) voiceLoop(ctx context.Context) {
 				}
 			}
 			if !ok {
+				// Early final-ASR cancellation: cancel the dialog on the
+				// event connection before the cloud starts its player or
+				// subscription speech. This is the same cancellation that
+				// upstream does at line 1037-1050, but we need it here because
+				// voiceAction returned ok=false (YouTubeOnly suppressed the
+				// initial action), so the outer early-cancel path is skipped.
+				if ev.RequestID != "" {
+					c.SetWriteDeadline(time.Now().Add(time.Second))
+					if err := frameWrite(c, rpc(8, pi(1, 3))); err != nil {
+						log.Print("early voice cancellation not confirmed")
+					}
+				}
 				if s.getSettings().YouTubeOnly {
 					// The cloud chose its own music player: cancel it and play
 					// the same request on YouTube Music instead.
@@ -1158,7 +1173,7 @@ func serve() error {
 			go s.controlConnection(ctx, conn)
 		}
 	}()
-	log.Print("ytm-alice ", version, " ready; native Alice, local control, direct YouTube")
+	log.Print("ytm-alice ", version, " ready; native Alice, local control, direct YouTube (fork)")
 	select {
 	case <-ctx.Done():
 	case e = <-errCh:
