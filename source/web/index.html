@@ -26,6 +26,11 @@
   <div class="cover-wrap"><img id="current-cover" src="/placeholder.svg" alt="Обложка текущего трека" width="280" height="280" referrerpolicy="no-referrer"></div>
   <div class="now-info"><div class="playing-caption"><span class="mini-wave"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#wave"></use></svg></span><span id="player-status">Готова слушать</span></div><h2 id="current-title">Что включим?</h2><p id="current-artist">Найди трек или попроси Алису</p>
    <div class="transport"><button id="previous" class="icon-button" aria-label="Предыдущий трек" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#previous"></use></svg></button><button id="toggle" class="play-button" aria-label="Продолжить" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#play"></use></svg></button><button id="next" class="icon-button" aria-label="Следующий трек" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#next"></use></svg></button><button id="stop" class="text-button" disabled>Стоп</button><button id="seek-back" class="text-button" aria-label="Назад на 30 секунд" disabled>−30</button><button id="seek-forward" class="text-button" aria-label="Вперёд на 30 секунд" disabled>+30</button></div>
+   <div class="reaction-row" role="group" aria-label="Оценка трека и повтор">
+     <button id="like" class="reaction-button" type="button" aria-label="Поставить лайк текущему треку" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#like"></use></svg><span>Лайк</span></button>
+     <button id="dislike" class="reaction-button" type="button" aria-label="Поставить дизлайк текущему треку" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#dislike"></use></svg><span>Дизлайк</span></button>
+     <button id="repeat" class="reaction-button" type="button" aria-label="Повторять текущий трек" aria-pressed="false" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#repeat"></use></svg><span>Повтор</span></button>
+   </div>
    <div class="timeline">
      <div class="seek-wrap">
        <progress id="progress" max="1" value="0" aria-hidden="true"></progress>
@@ -60,6 +65,9 @@
     <div><dt>Продолжить</dt><dd>«Алиса, продолжи музыку»</dd></div>
     <div><dt>Следующий трек</dt><dd>«Алиса, следующий трек»</dd></div>
     <div><dt>Предыдущий трек</dt><dd>«Алиса, предыдущий трек»</dd></div>
+    <div><dt>Лайк и дизлайк</dt><dd>«Алиса, лайк» · «Алиса, дизлайк»</dd></div>
+    <div><dt>Убрать оценку</dt><dd>«Алиса, убери лайк» · «убери дизлайк»</dd></div>
+    <div><dt>Повтор текущего трека</dt><dd>«Алиса, повтор» — ещё раз выключает</dd></div>
     <div><dt>Остановить</dt><dd>«Алиса, стоп»</dd></div>
     <div><dt>Узнать название</dt><dd>«Алиса, что сейчас играет?»</dd></div>
    </dl></article>

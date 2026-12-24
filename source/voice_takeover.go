@@ -234,12 +234,47 @@ func aliceGaveUp(ev aliceEvent) bool {
 	return !music && (listen || ev.Spoken != "")
 }
 
+// musicFallbackRequest builds the YouTube Music command for a spoken music
+// phrase when the cloud gave no usable music answer (no Yandex Plus
+// subscription, or it only asked to clarify). A bare «включи музыку» has no
+// search words and becomes personal recommendations.
+func musicFallbackRequest(text string) (request, bool) {
+	if query, ok := musicRequest(text); ok {
+		return request{Action: "play", Query: query, Spoken: query}, true
+	}
+	if wantsMusic(text) {
+		return request{Action: "recommendations"}, true
+	}
+	return request{}, false
+}
+
+// wantsMusic reports a play verb followed by a generic music request such as
+// «включи музыку», «поставь что-нибудь» or «включи мою волну».
+func wantsMusic(text string) bool {
+	q := strings.TrimSpace(strings.TrimPrefix(normalize(text), "алиса "))
+	q = strings.TrimSpace(strings.TrimSuffix(q, " пожалуйста"))
+	for _, verb := range []string{"включи ", "поставь ", "запусти ", "сыграй "} {
+		if !strings.HasPrefix(q, verb) {
+			continue
+		}
+		switch strings.TrimSpace(strings.TrimPrefix(q, verb)) {
+		case "музыку", "музыка", "музыки", "песню", "песня", "трек",
+			"что-нибудь", "что нибудь", "что-то", "что то",
+			"мою волну", "волну", "мою музыку", "мне музыку", "свою музыку",
+			"любимую музыку", "музыку мою", "музыку для меня":
+			return true
+		}
+	}
+	return false
+}
+
 // Requests that start with a play verb but are not about music.
 var notMusic = []string{
 	"свет", "ламп", "люстр", "подсвет", "телевизор", "тв ", "таймер", "будильник",
 	"громк", "звук", "тише", "громче", "кондиционер", "пылесос", "розетк", "обогрев",
 	"увлажн", "чайник", "бойлер", "отоплен", "вентилятор", "блютуз", "bluetooth",
 	"режим", "радио", "сказк", "игр", "новост", "погод", "мультик", "фильм", "канал",
+	"подкаст", "аудиокниг",
 }
 
 // musicRequest returns what to search for when the phrase asks to play

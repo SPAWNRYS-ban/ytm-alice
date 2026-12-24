@@ -321,7 +321,10 @@ func (c *Catalog) requestWithClient(ctx context.Context, endpoint string, body m
 		return nil, c.noteRateLimit()
 	}
 	if resp.StatusCode != 200 {
-		if auth != nil && (resp.StatusCode == 401 || resp.StatusCode == 403) {
+		// Only 401 means the cookies are dead. A 403 is a per-request refusal
+		// (region, age gate, rate limit) and must not mark the whole session
+		// expired, or a single rating/browse call locks out likes and playlists.
+		if auth != nil && resp.StatusCode == 401 {
 			c.setAuthResult(auth, nil, errSessionExpired)
 			return nil, errSessionExpired
 		}

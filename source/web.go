@@ -226,7 +226,7 @@ func (p *webPanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !webDecode(w, r, &command) {
 		return
 	}
-	allowed := map[string]bool{"config-get": true, "config-set": true, "recommendations": true, "shuffle-on": true, "shuffle-off": true, "status": true, "queue": true, "search": true, "liked": true, "play": true, "select": true, "jump": true, "playlists": true, "playlist": true, "next": true, "previous": true, "pause": true, "resume": true, "toggle": true, "stop": true, "announce-on": true, "announce-off": true, "auth-status": true, "auth-check": true, "auth-import": true, "auth-discover": true, "auth-accounts": true, "auth-select": true, "auth-logout": true, "auth-tv-start": true, "auth-tv-status": true, "auth-tv-cancel": true}
+	allowed := map[string]bool{"config-get": true, "config-set": true, "recommendations": true, "shuffle-on": true, "shuffle-off": true, "repeat": true, "repeat-on": true, "repeat-off": true, "status": true, "queue": true, "search": true, "liked": true, "play": true, "select": true, "jump": true, "playlists": true, "playlist": true, "next": true, "previous": true, "pause": true, "resume": true, "toggle": true, "stop": true, "like": true, "dislike": true, "unlike": true, "undislike": true, "unrate": true, "announce-on": true, "announce-off": true, "auth-status": true, "auth-check": true, "auth-import": true, "auth-discover": true, "auth-accounts": true, "auth-select": true, "auth-logout": true, "auth-tv-start": true, "auth-tv-status": true, "auth-tv-cancel": true}
 	allowed["seek"] = true
 	if !allowed[command.Action] || len([]rune(command.Query)) > 500 {
 		webError(w, 400, "команда панели не поддерживается")

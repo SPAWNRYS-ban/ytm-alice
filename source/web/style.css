@@ -33,3 +33,20 @@
 #seek::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#ff776c;opacity:0;transition:opacity .15s}
 #seek:hover::-webkit-slider-thumb,#seek:focus-visible::-webkit-slider-thumb,#seek:active::-webkit-slider-thumb{opacity:1}
 #seek:hover::-moz-range-thumb,#seek:focus-visible::-moz-range-thumb,#seek:active::-moz-range-thumb{opacity:1}
+
+/* Track reactions: thumb up/down and repeat-one. */
+.reaction-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 20px}
+.reaction-button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 13px 8px 11px;border:1px solid #413a3f;border-radius:999px;background:#211f22;color:#b7b0b7;font-size:11px;font-weight:650;letter-spacing:.1px;line-height:1;transition:background .18s,border-color .18s,color .18s,box-shadow .18s,transform .18s}
+.reaction-button .icon{width:17px;height:17px;stroke-width:1.9;transition:transform .18s}
+.reaction-button:hover:not(:disabled){background:#2c272c;border-color:#5b4d50;color:#fff}
+.reaction-button:hover:not(:disabled) .icon{transform:scale(1.08)}
+.reaction-button:not(:disabled):active{transform:translateY(1px)}
+.reaction-button[aria-pressed="true"]{color:#fff}
+#like[aria-pressed="true"]{background:linear-gradient(135deg,#ff6a5f,#e83f63);border-color:#ff9a91;box-shadow:0 8px 22px #ff4c5c38}
+#dislike[aria-pressed="true"]{background:linear-gradient(135deg,#6d7990,#474e63);border-color:#8b9ab8;box-shadow:0 8px 22px #51617d38}
+#repeat[aria-pressed="true"]{background:linear-gradient(135deg,#8172ff,#5a4ad6);border-color:#a99cff;box-shadow:0 8px 22px #6c5cff38}
+.reaction-button[aria-pressed="true"] .icon{transform:scale(1.06)}
+#repeat[aria-pressed="true"] .icon{animation:repeat-pulse 1.8s ease-in-out infinite}
+@keyframes repeat-pulse{0%,100%{opacity:1}50%{opacity:.62}}
+@media(max-width:680px){.reaction-row{gap:7px;margin:0 0 14px}.reaction-button{padding:8px;width:36px;height:36px}.reaction-button span{display:none}.reaction-button .icon{width:18px;height:18px}}
+@media(prefers-reduced-motion:reduce){.reaction-button .icon{animation:none}}

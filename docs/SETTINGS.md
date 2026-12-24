@@ -40,7 +40,8 @@ ytm-alice config set voice_commands '{"сыграй {query}":"play","замри"
 
 `{query}` означает название трека после фразы. Доступные действия:
 `play`, `recommendations`, `pause`, `resume`, `stop`, `next`, `previous`, `what`,
-`shuffle-on`, `shuffle-off`. Стандартные команды сохраняются.
+`shuffle-on`, `shuffle-off`, `repeat`, `repeat-on`, `repeat-off`,
+`like`, `dislike`, `unlike`, `undislike`, `unrate`. Стандартные команды сохраняются.
 
 Слово «ютуб» можно сказать в любом месте фразы: «включи трек Numb с ютуба»
 ищет «Numb», «включи ютуб» запускает персональную подборку.

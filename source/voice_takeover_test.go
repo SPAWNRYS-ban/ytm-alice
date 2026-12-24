@@ -67,6 +67,28 @@ func TestYouTubeOnlySetting(t *testing.T) {
 	}
 }
 
+// Without a Yandex Plus subscription the cloud never offers music, so the
+// spoken request has to be replayed locally instead of waiting for it.
+func TestMusicFallbackRequest(t *testing.T) {
+	for _, tc := range []struct{ text, action, query string }{
+		{"Алиса, включи madvillain", "play", "madvillain"},
+		{"поставь песню numb", "play", "numb"},
+		{"включи музыку", "recommendations", ""},
+		{"Алиса, включи что-нибудь", "recommendations", ""},
+		{"включи мою волну", "recommendations", ""},
+	} {
+		r, ok := musicFallbackRequest(tc.text)
+		if !ok || r.Action != tc.action || r.Query != tc.query {
+			t.Fatalf("%q => %s %q %v, want %s %q", tc.text, r.Action, r.Query, ok, tc.action, tc.query)
+		}
+	}
+	for _, text := range []string{"включи свет", "включи подкаст про космос", "выключи музыку", "какая погода", "поставь таймер на 5 минут"} {
+		if r, ok := musicFallbackRequest(text); ok {
+			t.Fatalf("%q must stay with Alice, got %s %q", text, r.Action, r.Query)
+		}
+	}
+}
+
 func TestSingleTrackKeepsBestMatchOnly(t *testing.T) {
 	versions := []Track{{ID: "audio", Title: "Song One"}, {ID: "clip", Title: "Song One (Official Video)"}, {ID: "lyrics", Title: "Song One (Lyrics)"}}
 	if got := singleTrack(versions, true); len(got) != 1 || got[0].ID != "audio" {

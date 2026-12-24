@@ -108,6 +108,22 @@ type radioLoad struct {
 }
 
 func (s *Server) finishQueue(g uint64, id string) {
+	s.mu.Lock()
+	if s.generation != g || s.closing {
+		s.mu.Unlock()
+		return
+	}
+	// Repeat restarts the same track on a natural end only; manual next,
+	// previous and jump still move through the queue as usual.
+	if s.state.Repeat && len(s.state.Queue) > 0 && s.state.Index >= 0 && s.state.Index < len(s.state.Queue) {
+		s.state.Status = "buffering"
+		s.state.PositionMS = 0
+		s.saveLocked()
+		s.mu.Unlock()
+		s.startGuarded(0, false, 0, &g)
+		return
+	}
+	s.mu.Unlock()
 	s.fillRadio(g, id)
 	s.mu.Lock()
 	if s.generation != g || s.closing {

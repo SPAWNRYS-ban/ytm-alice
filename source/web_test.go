@@ -79,6 +79,24 @@ func TestWebRejectsForeignSitesAndArbitraryCommands(t *testing.T) {
 		t.Fatal("simple cross-site form request accepted")
 	}
 }
+func TestWebPanelExposesRatingControls(t *testing.T) {
+	p := panelFixture()
+	page := panelRequest(p, "GET", "/", "", "", false)
+	if page.Code != 200 {
+		t.Fatalf("index: %d", page.Code)
+	}
+	for _, want := range []string{`id="like"`, `id="dislike"`, `id="repeat"`, `/icons.svg#like`, `/icons.svg#dislike`, `/icons.svg#repeat`} {
+		if !strings.Contains(page.Body.String(), want) {
+			t.Fatalf("panel is missing %s", want)
+		}
+	}
+	icons := panelRequest(p, "GET", "/icons.svg", "", "", false)
+	for _, want := range []string{`id="like"`, `id="dislike"`, `id="repeat"`} {
+		if !strings.Contains(icons.Body.String(), want) {
+			t.Fatalf("icon set is missing %s", want)
+		}
+	}
+}
 func TestWebFollowsConnectionAddressChangesWithoutRestart(t *testing.T) {
 	t.Setenv("YTM_ALICE_DATA", t.TempDir())
 	p := panelFixture()

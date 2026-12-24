@@ -125,6 +125,14 @@ function renderState(next) {
   const toggleIcon=playing?'pause':'play';
   if($('toggle').dataset.icon!==toggleIcon){$('toggle').replaceChildren(icon(toggleIcon));$('toggle').dataset.icon=toggleIcon;$('toggle').setAttribute('aria-label',playing?'Пауза':'Продолжить');}
   $('toggle').disabled=!track;$('stop').disabled=!track;$('previous').disabled=!track||state.index===0;$('next').disabled=!track||state.index>=state.queue.length-1;
+  const rating=state.rating||'';
+  $('like').disabled=!track;$('dislike').disabled=!track;$('repeat').disabled=!track;
+  $('like').setAttribute('aria-pressed',String(rating==='like'));
+  $('dislike').setAttribute('aria-pressed',String(rating==='dislike'));
+  $('repeat').setAttribute('aria-pressed',String(!!state.repeat));
+  $('like').setAttribute('aria-label',rating==='like'?'Убрать лайк с текущего трека':'Поставить лайк текущему треку');
+  $('dislike').setAttribute('aria-label',rating==='dislike'?'Убрать дизлайк с текущего трека':'Поставить дизлайк текущему треку');
+  $('repeat').setAttribute('aria-label',state.repeat?'Выключить повтор текущего трека':'Повторять текущий трек');
   const duration=track?.duration_ms||0;
   trackDuration=duration;
   if(!scrubbing){
@@ -211,6 +219,9 @@ $('search-form').addEventListener('submit',event=>{
   perform($('search-submit'),async()=>{empty($('search-results'),'Ищем в YouTube Music…');try{const data=await command('search',{query});renderTracks($('search-results'),data.tracks||[],'search');}catch(error){empty($('search-results'),error.message);throw error;}});
 });
 for(const action of ['previous','next','stop','toggle']) $(action).onclick=()=>perform($(action),()=>command(action));
+$('like').onclick=()=>perform($('like'),()=>command(state?.rating==='like'?'unlike':'like'));
+$('dislike').onclick=()=>perform($('dislike'),()=>command(state?.rating==='dislike'?'undislike':'dislike'));
+$('repeat').onclick=()=>perform($('repeat'),()=>command(state?.repeat?'repeat-off':'repeat-on'));
 const seek=$('seek');
 seek.addEventListener('input',()=>{
   scrubbing=true;
@@ -293,7 +304,7 @@ $('connect-account').onclick=()=>perform($('connect-account'),async()=>{
  $('cookie-file').value='';$('account-choice').hidden=true;loadedLiked=false;loadedPlaylists=false;
  notice('Подключён профиль '+selected.name+'.',true);await request('/api/state');
 });
-const voiceActions={play:'Найти и включить',recommendations:'Рекомендации',pause:'Пауза',resume:'Продолжить',stop:'Стоп',next:'Следующий трек',previous:'Предыдущий трек',what:'Название трека','shuffle-on':'Перемешать','shuffle-off':'По порядку'};
+const voiceActions={play:'Найти и включить',recommendations:'Рекомендации',pause:'Пауза',resume:'Продолжить',stop:'Стоп',next:'Следующий трек',previous:'Предыдущий трек',what:'Название трека','shuffle-on':'Перемешать','shuffle-off':'По порядку',repeat:'Повтор (переключить)','repeat-on':'Повтор включить','repeat-off':'Повтор выключить',like:'Лайк',dislike:'Дизлайк',unlike:'Убрать лайк',undislike:'Убрать дизлайк',unrate:'Убрать оценку'};
 function addVoiceAlias(phrase='',action='play') {
  const row=document.createElement('div');row.className='voice-alias';
  const input=document.createElement('input');input.type='text';input.maxLength=120;input.placeholder='сыграй {query}';input.value=phrase;input.setAttribute('aria-label','Фраза голосовой команды');
