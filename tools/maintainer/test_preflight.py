@@ -31,3 +31,27 @@ class ProbeTests(unittest.TestCase):
 
     def test_bad_directory(self, *_):
         self.assertFalse(preflight.probe(Path(__file__))['ready_for_bootstrap'])
+
+
+    @patch('preflight.tcp_loopback', return_value=True)
+    @patch('preflight.process_session', return_value=True)
+    def test_process_backend_does_not_require_systemd(self, session, tcp, works, which):
+        which.side_effect = lambda name: None if name in preflight.SYSTEMD_TOOLS else '/bin/tool'
+        result = preflight.probe(self.home, backend='process', mark=True)
+        self.assertTrue(result['ready_for_bootstrap'])
+        self.assertIsNone(result['user_service'])
+        self.assertTrue(result['tcp_loopback'])
+        self.assertTrue(result['process_session'])
+        self.assertTrue(preflight.probe(self.home, backend='process', verify=result['marker'])['ready_for_bootstrap'])
+        self.assertFalse(preflight.probe(self.home / 'different', backend='process', verify=result['marker'])['ready_for_bootstrap'])
+        self.assertFalse(preflight.probe(self.home, backend='systemd')['ready_for_bootstrap'])
+
+    @patch('preflight.tcp_loopback', return_value=False)
+    @patch('preflight.process_session', return_value=True)
+    def test_process_backend_requires_tcp(self, *_):
+        self.assertFalse(preflight.probe(self.home, backend='process')['ready_for_bootstrap'])
+
+    @patch('preflight.tcp_loopback', return_value=True)
+    @patch('preflight.process_session', return_value=False)
+    def test_process_backend_requires_session(self, *_):
+        self.assertFalse(preflight.probe(self.home, backend='process')['ready_for_bootstrap'])
