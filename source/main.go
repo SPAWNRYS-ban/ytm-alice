@@ -930,6 +930,20 @@ func nativeVoiceTarget(query string) bool {
 	return false
 }
 func (s *Server) voiceLoop(ctx context.Context) {
+	s.voiceLoopWithDispatch(ctx, func(req request, failurePrefix string) {
+		go func() {
+			c, cancel := context.WithTimeout(ctx, 45*time.Second)
+			defer cancel()
+			if res := s.command(c, req); res.Error != "" {
+				log.Print(failurePrefix + logSafe(res.Error))
+			}
+		}()
+	})
+}
+
+// The dispatch boundary lets IPC tests observe a routed request without
+// touching the catalog, account, network playback, or native player.
+func (s *Server) voiceLoopWithDispatch(ctx context.Context, dispatch func(request, string)) {
 	last := ""
 	lastTime := time.Time{}
 	var routedRequests, takenOver []string
@@ -943,13 +957,7 @@ func (s *Server) voiceLoop(ctx context.Context) {
 			log.Print("native dialog cancellation not confirmed")
 		}
 		log.Printf("voice takeover: %s %s", req.Action, reason)
-		go func() {
-			c, cancel := context.WithTimeout(ctx, 45*time.Second)
-			defer cancel()
-			if res := s.command(c, req); res.Error != "" {
-				log.Print("voice takeover failed: " + logSafe(res.Error))
-			}
-		}()
+		dispatch(req, "voice takeover failed: ")
 	}
 	for ctx.Err() == nil {
 		c, e := net.DialTimeout("tcp", voiceIPCAddress(), time.Second)
@@ -997,18 +1005,9 @@ func (s *Server) voiceLoop(ctx context.Context) {
 				}
 			}
 			if !ok {
-				// Early final-ASR cancellation: cancel the dialog on the
-				// event connection before the cloud starts its player or
-				// subscription speech. This is the same cancellation that
-				// upstream does at line 1037-1050, but we need it here because
-				// voiceAction returned ok=false (YouTubeOnly suppressed the
-				// initial action), so the outer early-cancel path is skipped.
-				if ev.RequestID != "" {
-					c.SetWriteDeadline(time.Now().Add(time.Second))
-					if err := frameWrite(c, rpc(8, pi(1, 3))); err != nil {
-						log.Print("early voice cancellation not confirmed")
-					}
-				}
+				// An unmatched request may be a native Alice dialogue. Do not
+				// cancel it speculatively: take cancels only confirmed music
+				// takeovers and records their IDs before dispatch.
 				if s.getSettings().YouTubeOnly {
 					// The cloud chose its own music player: cancel it and play
 					// the same request on YouTube Music instead.
@@ -1077,14 +1076,7 @@ func (s *Server) voiceLoop(ctx context.Context) {
 			last = q
 			lastTime = time.Now()
 			log.Printf("voice route: %s", a)
-			go func(text string) {
-				c, cancel := context.WithTimeout(ctx, 45*time.Second)
-				defer cancel()
-				res := s.command(c, request{Action: "voice", Query: text})
-				if res.Error != "" {
-					log.Print("voice music request failed: " + logSafe(res.Error))
-				}
-			}(ev.Text)
+			dispatch(request{Action: "voice", Query: ev.Text}, "voice music request failed: ")
 		}
 		stop()
 		c.Close()
