@@ -14,8 +14,8 @@ import (
 // recorded synchronously at the boundary, never reaching a music service.
 func TestVoiceLoopNativeDialogCancellation(t *testing.T) {
 	for _, only := range []bool{false, true} {
-		for _, music := range []bool{false, true} {
-			t.Run(fmt.Sprintf("youtube_only=%t/music=%t", only, music), func(t *testing.T) {
+		for _, text := range []string{"Какая погода", "Включи музыку", "пауза", "следующий трек"} {
+			t.Run(fmt.Sprintf("youtube_only=%t/%s", only, text), func(t *testing.T) {
 				t.Setenv("YTM_ALICE_DATA", t.TempDir())
 				ln, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 				if err != nil {
@@ -57,9 +57,11 @@ func TestVoiceLoopNativeDialogCancellation(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				text, answer := "Какая погода", nativeLight
+				music := text == "Включи музыку"
+				control := text == "пауза" || text == "следующий трек"
+				answer := nativeLight
 				if music {
-					text, answer = "Включи музыку", nativeWave
+					answer = nativeWave
 				}
 				const id = "12345678-1234-1234-1234-123456789012"
 				frames := [][]byte{
@@ -70,8 +72,8 @@ func TestVoiceLoopNativeDialogCancellation(t *testing.T) {
 				}
 				for i, frame := range frames[:len(frames)-1] {
 					ev := decodeAlice(frame)
-					if _, _, matched := s.voiceAction(normalize(ev.Text)); matched || ev.State != 3 || ev.RequestID != id {
-						t.Fatalf("frame %d does not reach unmatched branch: %+v", i, ev)
+					if _, _, matched := s.voiceAction(normalize(ev.Text)); matched != control || ev.State != 3 || ev.RequestID != id {
+						t.Fatalf("frame %d unexpected routing for: %+v", i, ev)
 					}
 				}
 				for _, frame := range frames {
@@ -107,13 +109,16 @@ func TestVoiceLoopNativeDialogCancellation(t *testing.T) {
 					cancellations++
 				}
 				want := 0
-				if only && music {
+				if control || (only && music) {
 					want = 1
 				}
 				if cancellations != want || len(requests) != want {
 					t.Errorf("CancelRequest frames=%d, dispatches=%d, want %d each", cancellations, len(requests), want)
 				}
-				if want == 1 && len(requests) == 1 && requests[0].Action != "recommendations" {
+				if control && len(requests) == 1 && (requests[0].Action != "voice" || requests[0].Query != text) {
+					t.Errorf("unexpected control dispatch: %+v", requests[0])
+				}
+				if music && only && len(requests) == 1 && requests[0].Action != "recommendations" {
 					t.Errorf("unexpected takeover: %+v", requests[0])
 				}
 				if !music && s.state.Status != "playing" {

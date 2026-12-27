@@ -1047,14 +1047,6 @@ func (s *Server) voiceLoopWithDispatch(ctx context.Context, dispatch func(reques
 				if s.mediaConnected.Load() && (a == "next" || a == "previous" || a == "pause" || a == "resume") {
 					continue
 				}
-				// With youtube_only, cloud will reply with subscription speech for
-				// player controls too. Cancel early before it starts.
-				if s.getSettings().YouTubeOnly && ev.RequestID != "" {
-					c.SetWriteDeadline(time.Now().Add(time.Second))
-					if err := frameWrite(c, rpc(8, pi(1, 3))); err != nil {
-						log.Print("early voice cancellation not confirmed")
-					}
-				}
 			}
 			if ev.RequestID != "" {
 				if slices.Contains(routedRequests, ev.RequestID) {
