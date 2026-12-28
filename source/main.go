@@ -930,6 +930,7 @@ func nativeVoiceTarget(query string) bool {
 	return false
 }
 func (s *Server) voiceLoop(ctx context.Context) {
+	voiceEnabled := os.Getenv("YTM_ALICE_VOICE") != "0"
 	last := ""
 	lastTime := time.Time{}
 	var routedRequests, takenOver []string
@@ -980,6 +981,10 @@ func (s *Server) voiceLoop(ctx context.Context) {
 						p.send("volume 0.2")
 					}
 				}
+			}
+			// External voice routers own the dialog. Keep ducking and idle events above.
+			if !voiceEnabled {
+				continue
 			}
 			q := normalize(ev.Text)
 			a, _, ok := s.voiceAction(q)
